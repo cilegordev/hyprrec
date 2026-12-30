@@ -76,7 +76,7 @@ fi
 [[ $mon ]] && args+=(-o "$mon")
 
 if [[ $cmd == shot ]]; then
-  [[ $file ]] || file="${XDG_PICTURES_DIR:-$HOME/Pictures}/shot-$(date +%Y%m%d-%H%M%S).png"
+  [[ $file ]] || file="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshot_$(date +%Y-%m-%d_%H-%M-%S).png"
   mkdir -p "$(dirname "$file")"
   [[ -e $file ]] && die "file already exists: $file"
   sleep "$delay"

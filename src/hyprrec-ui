@@ -14,6 +14,30 @@ def load():
     except (OSError, ValueError):
         return {}
 
+# the Wayland app id must match hyprrec.desktop so bars can find the icon
+GLib.set_prgname("hyprrec")
+
+class FolderButton(Gtk.Button):
+    """Creates the file chooser only on click, which keeps startup fast."""
+    def __init__(self, path):
+        super().__init__()
+        self.set_folder(path)
+        self.connect("clicked", self.choose)
+
+    def set_folder(self, path):
+        self.path = path
+        self.set_label(os.path.basename(path) or path)
+        self.set_tooltip_text(path)
+
+    def choose(self, _button):
+        d = Gtk.FileChooserDialog(title="Save to", transient_for=self.get_toplevel(),
+                                  action=Gtk.FileChooserAction.SELECT_FOLDER)
+        d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Select", Gtk.ResponseType.OK)
+        d.set_current_folder(self.path)
+        if d.run() == Gtk.ResponseType.OK:
+            self.set_folder(d.get_filename())
+        d.destroy()
+
 class App(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="id.internal.hyprrec")
@@ -60,10 +84,9 @@ class App(Gtk.Application):
         timer.set_value(self.conf.get(key + "_timer", 0))
         cursor = Gtk.CheckButton(label="Include cursor")
         cursor.set_active(self.conf.get(key + "_cursor", key == "rec"))
-        folder = Gtk.FileChooserButton(title="Save to", action=Gtk.FileChooserAction.SELECT_FOLDER)
         path = self.conf.get(key + "_dir", os.path.join(HOME, subdir))
         os.makedirs(path, exist_ok=True)
-        folder.set_filename(path)
+        folder = FolderButton(path)
         button = Gtk.Button(label="Take Screenshot" if key == "shot" else "Start Recording")
         button.connect("clicked", self.on_click, key)
         self.row(g, 0, "Area", area)
@@ -77,7 +100,7 @@ class App(Gtk.Application):
 
     def save(self):
         for key, p in (("shot", self.shot), ("rec", self.rec)):
-            p["path"] = p["folder"].get_filename() or p["path"]
+            p["path"] = p["folder"].path
             self.conf.update({key + "_area": p["area"].get_active_id(),
                               key + "_timer": p["timer"].get_value_as_int(),
                               key + "_cursor": p["cursor"].get_active(),
@@ -109,7 +132,8 @@ class App(Gtk.Application):
         GLib.timeout_add(p["timer"].get_value_as_int() * 1000 + 500, self.launch, key, args, p["path"], ext)
 
     def launch(self, key, args, folder, ext):
-        name = f"{key}-{time.strftime('%Y%m%d-%H%M%S')}.{ext}"
+        stamp = "Screenshot_%Y-%m-%d_%H-%M-%S" if key == "shot" else "rec-%Y%m%d-%H%M%S"
+        name = f"{time.strftime(stamp)}.{ext}"
         try:
             proc = Gio.Subprocess.new(args + ["-o", os.path.join(folder, name)], Gio.SubprocessFlags.NONE)
         except GLib.Error as e:
