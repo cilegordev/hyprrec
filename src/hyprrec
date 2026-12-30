@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# hyprrec: Hyprland front end for hyprrec-capture
+set -euo pipefail
+
+usage() { cat <<'H'
+usage: hyprrec [start|toggle|stop|pause|status|shot] [options]
+  -w          capture the active window area
+  -g "X,Y WxH"  capture a region (global hyprctl coordinates)
+  -m NAME     capture a specific monitor (default: focused monitor)
+  -s          record system audio
+  -i          record the microphone
+  -f FPS      frame rate (default 30)
+  -e ENC      auto | x264 | openh264 | vp9 | mpeg4 | vaapi
+  -o FILE     output file
+  -d SECS     delay before starting
+  -t SECS     stop automatically
+  -C          hide the cursor
+H
+}
+die() { echo "hyprrec: $*" >&2; notify "Failed: $*"; exit 1; }
+notify() { command -v notify-send >/dev/null && notify-send hyprrec "$1" || true; }
+have() { command -v "$1" >/dev/null || die "'$1' is required"; }
+
+run="${XDG_RUNTIME_DIR:-/tmp}"
+pidfile="$run/hyprrec.pid"
+log="$run/hyprrec.log"
+running() {
+  [[ -f $pidfile ]] && tr '\0' ' ' 2>/dev/null <"/proc/$(<"$pidfile")/cmdline" | grep -q hyprrec
+}
+
+cmd=start
+case "${1:-}" in start|toggle|stop|status|shot|pause) cmd=$1; shift ;; esac
+case $cmd in
+  stop)   running || die "not recording"; kill -TERM "$(<"$pidfile")"; exit ;;
+  pause)  running || die "not recording"; kill -USR1 "$(<"$pidfile")"; exit ;;
+  status) if running; then echo "recording"; else echo "not recording"; fi; exit ;;
+  toggle) if running; then kill -TERM "$(<"$pidfile")"; exit; fi ;;
+esac
+[[ $cmd != shot ]] && running && die "another recording is running"
+
+window=0 geom="" mon="" audio="" fps=30 enc=auto file="" cursor=() limit=() delay=0
+while getopts "wg:m:sif:e:o:t:d:Ch" o; do
+  case $o in
+    w) window=1 ;; g) geom=$OPTARG ;; m) mon=$OPTARG ;;
+    s) audio=system ;; i) audio=mic ;; f) fps=$OPTARG ;;
+    e) enc=$OPTARG ;; o) file=$OPTARG ;; t) limit=(-t "$OPTARG") ;;
+    d) delay=$OPTARG ;; C) cursor=(-C) ;; h) usage; exit ;; *) usage; exit 2 ;;
+  esac
+done
+
+have ffmpeg
+have hyprrec-capture
+args=()
+
+if (( window )); then
+  have hyprctl; have jq
+  geom=$(hyprctl activewindow -j | jq -r 'if .at then "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])" else empty end')
+  [[ $geom ]] || die "no active window"
+fi
+
+if [[ $geom ]]; then
+  have hyprctl; have jq
+  [[ $geom =~ ^(-?[0-9]+),(-?[0-9]+)\ ([0-9]+)x([0-9]+)$ ]] || die 'region format: "X,Y WxH"'
+  x=${BASH_REMATCH[1]} y=${BASH_REMATCH[2]} w=${BASH_REMATCH[3]} h=${BASH_REMATCH[4]}
+  # find the monitor holding the top left corner and convert to local coordinates
+  found=$(hyprctl monitors -j | jq -r --argjson x "$x" --argjson y "$y" '
+    [.[] | (if (.transform % 2) == 1 then [.height, .width] else [.width, .height] end) as $s
+     | select($x >= .x and $y >= .y and $x < .x + $s[0] / .scale and $y < .y + $s[1] / .scale)]
+    | first | if . then "\(.name) \(.x) \(.y)" else empty end')
+  [[ $found ]] || die "region is outside all monitors"
+  read -r mon mx my <<<"$found"
+  args+=(-g "$((x - mx)),$((y - my)),$w,$h")
+elif [[ -z $mon ]] && command -v hyprctl >/dev/null && command -v jq >/dev/null; then
+  mon=$(hyprctl monitors -j | jq -r 'first(.[] | select(.focused) | .name)')
+fi
+[[ $mon ]] && args+=(-o "$mon")
+
+if [[ $cmd == shot ]]; then
+  [[ $file ]] || file="${XDG_PICTURES_DIR:-$HOME/Pictures}/shot-$(date +%Y%m%d-%H%M%S).png"
+  mkdir -p "$(dirname "$file")"
+  [[ -e $file ]] && die "file already exists: $file"
+  sleep "$delay"
+  hyprrec-capture "${args[@]}" "${cursor[@]}" -1 -r 1 "$file" -- -frames:v 1 -update 1 -pix_fmt rgb24 -c:v png || die "screenshot failed"
+  notify "Saved: $file"
+  exit
+fi
+sleep "$delay"
+
+if [[ $audio ]]; then
+  devices=$(ffmpeg -hide_banner -devices 2>/dev/null)
+  if grep -qE '^ *D[E .d]* +pulse ' <<<"$devices"; then
+    if [[ $audio == system ]]; then
+      have pactl
+      args+=(-a "$(pactl get-default-sink).monitor")
+    else
+      args+=(-a default)
+    fi
+  elif [[ $audio == mic ]] && grep -qE '^ *D[E .d]* +alsa ' <<<"$devices"; then
+    args+=(-A alsa -a default)
+  else
+    die "ffmpeg has no pulse input (build it with --enable-libpulse)"
+  fi
+fi
+
+encoders=$(ffmpeg -hide_banner -encoders 2>/dev/null)
+has_enc() { grep -qE "^ V[^ ]* +$1 " <<<"$encoders"; }
+if [[ $enc == auto ]]; then
+  if has_enc libx264; then enc=x264
+  elif has_enc libopenh264; then enc=openh264
+  elif has_enc libvpx-vp9; then enc=vp9
+  else enc=mpeg4
+  fi
+fi
+even='crop=trunc(iw/2)*2:trunc(ih/2)*2'
+case $enc in
+  x264)     codec=(-vf "$even,format=yuv420p" -c:v libx264 -preset veryfast -crf 28) ;;
+  openh264) codec=(-vf "$even,format=yuv420p" -c:v libopenh264 -b:v 3M) ;;
+  vp9)      codec=(-vf "$even,format=yuv420p" -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -crf 36 -b:v 0) ;;
+  mpeg4)    codec=(-vf "$even,format=yuv420p" -c:v mpeg4 -q:v 6) ;;
+  vaapi)    codec=(-vaapi_device /dev/dri/renderD128 -vf "$even,format=nv12,hwupload" -c:v h264_vaapi -qp 27) ;;
+  *) die "unknown encoder: $enc" ;;
+esac
+codec+=(-movflags +faststart)
+
+[[ $file ]] || file="${XDG_VIDEOS_DIR:-$HOME/Videos}/rec-$(date +%Y%m%d-%H%M%S).mp4"
+mkdir -p "$(dirname "$file")"
+[[ $file == *.mp4 ]] || die "file name must end in .mp4"
+[[ -e $file ]] && die "file already exists: $file"
+
+# keybinds have no terminal, so write messages to the log
+[[ -t 2 ]] || exec 2>"$log"
+state="$run/hyprrec.state"
+parts=$(mktemp -d "$file.XXXXXX")
+want=run child="" total=0 since=0 n=0 rc=0
+stop_child() { [[ -z $child ]] || kill -INT "$child" 2>/dev/null || true; }
+trap 'want=stop; stop_child' INT TERM HUP
+# write the state at once so status bars update immediately
+toggle_pause() {
+  if [[ $want == run ]]; then
+    want=pause
+    echo "$$ $((total + $(date +%s) - since)) 0" >"$state"
+    stop_child
+  elif [[ $want == pause ]]; then
+    want=run
+    echo "$$ $total $(date +%s)" >"$state"
+  fi
+}
+trap toggle_pause USR1
+trap 'rm -f "$pidfile" "$state"' EXIT
+echo $$ >"$pidfile"
+notify "Recording started ($enc)"
+
+# pause closes a segment, resume starts a new one, stop joins them
+while [[ $want != stop ]]; do
+  if [[ $want == pause ]]; then sleep 0.3 & wait $! || true; continue; fi
+  since=$(date +%s)
+  echo "$$ $total $since" >"$state"
+  seg="$parts/$((n += 1)).mp4"
+  hyprrec-capture "${args[@]}" "${cursor[@]}" "${limit[@]}" -r "$fps" "$seg" -- "${codec[@]}" &
+  child=$!
+  while kill -0 "$child" 2>/dev/null; do wait "$child" || true; done
+  wait "$child" && rc=0 || rc=$?
+  child=""
+  total=$((total + $(date +%s) - since))
+  [[ -s $seg ]] && echo "file '$n.mp4'" >>"$parts/list.txt"
+  [[ $want == run ]] && break
+  echo "$$ $total 0" >"$state"
+  rc=0
+done
+
+if [[ -s $parts/list.txt ]]; then
+  if (( $(wc -l <"$parts/list.txt") == 1 )); then
+    mv "$parts"/*.mp4 "$file"
+  else
+    ffmpeg -hide_banner -loglevel error -nostdin -n -f concat -safe 0 -i "$parts/list.txt" -c copy -movflags +faststart "$file" || rc=1
+  fi
+else
+  rc=1
+fi
+if [[ -f $file ]] && (( rc == 0 )); then
+  rm -rf "$parts"; notify "Saved: $file"
+else
+  notify "Recording failed, segments are in $parts"; rc=1
+fi
+exit $rc

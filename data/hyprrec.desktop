@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=HyprRec
+Comment=Screenshot and screen recorder
+Exec=hyprrec-ui
+Icon=hyprrec
+Categories=Utility;
