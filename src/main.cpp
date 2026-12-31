@@ -45,6 +45,12 @@ struct Job {
     RecordOptions rec;
 };
 
+// path as shown in notifications: relative to the home directory when the file is inside it
+static std::string shortPath(const std::string& path) {
+    const auto home = envOr("HOME", "");
+    return !home.empty() && path.starts_with(home + "/") ? path.substr(home.size() + 1) : path;
+}
+
 static void notify(const Config& cfg, const std::string& body) {
     if (!cfg.notify)
         return;
@@ -214,11 +220,12 @@ static int run(Wayland& wl, const Ipc& ipc, const Config& cfg, Job job) {
     if (job.shot) {
         const auto it = frozen.find(monitor);
         savePng(it != frozen.end() ? it->second.crop(toPixels(region, info, it->second)) : grab(), file);
-        notify(cfg, "Screenshot saved: " + file);
+        notify(cfg, "Screenshot saved: " + shortPath(file));
     } else {
         job.rec.file = file;
         const auto warning = record(job.rec, grab);
-        notify(cfg, warning.empty() ? "Recording saved: " + file : "Recording stopped (" + warning + "), saved: " + file);
+        const auto shown   = shortPath(file);
+        notify(cfg, warning.empty() ? "Recording saved: " + shown : "Recording stopped (" + warning + "), saved: " + shown);
     }
     printf("%s\n", file.c_str());
     return 0;
