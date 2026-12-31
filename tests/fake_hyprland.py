@@ -17,7 +17,7 @@ replies = {
     "j/clients": [{"address": "0x55550000abcd", "mapped": True, "hidden": False, "at": [200, 150],
                    "size": [400, 300], "workspace": {"id": 1}, "focusHistoryID": 0, "floating": False,
                    "title": "test"}],
-    "j/activewindow": {},
+    "j/activewindow": {"address": "0x55550000abcd", "at": [200, 150], "size": [400, 300]},
     "j/getoption decoration:rounding": {"int": 10},
     "j/getoption general:col.active_border": {"custom": "ff33ccff ee00ff99 45deg"},
 }

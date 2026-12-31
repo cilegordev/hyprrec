@@ -8,8 +8,7 @@
 // ---- region and window picker ----
 struct Selection {
     std::string monitor;
-    Rect        rect;        // logical, relative to the monitor
-    uint32_t    window = 0;  // set when a window was clicked
+    Rect        rect; // logical, relative to the monitor
 };
 // windowOnly: only a click on a window selects. frozen: screenshots to show behind the dimming.
 std::optional<Selection> pick(Wayland& wl, const Config& cfg, const std::vector<MonitorInfo>& monitors,

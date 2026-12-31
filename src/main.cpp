@@ -156,12 +156,11 @@ static int run(Wayland& wl, const Ipc& ipc, const Config& cfg, Job job) {
     auto        monitors = ipc.monitors();
     std::string monitor  = findMonitor(monitors, job.monitor).name;
     Rect        region; // logical, on that monitor. Empty = whole monitor
-    uint32_t    window = 0;
     std::map<std::string, Image> frozen;
 
     const bool picking = job.target == Target::Region || job.target == Target::PickWindow;
     if (picking) {
-        const bool freeze = job.shot && job.target == Target::Region;
+        const bool freeze = job.shot;
         if (freeze) { // a screenshot shows a still picture to select from
             idle(wl, job.delay * 1000);
             for (auto& m : monitors)
@@ -171,13 +170,10 @@ static int run(Wayland& wl, const Ipc& ipc, const Config& cfg, Job job) {
         if (!sel)
             return 1; // cancelled
         monitor = sel->monitor;
-        if (job.target == Target::PickWindow)
-            window = sel->window;
-        else
-            region = sel->rect;
+        region  = sel->rect;
         idle(wl, 150); // let the overlay disappear
     }
-    if (!(job.shot && job.target == Target::Region))
+    if (!(job.shot && picking)) // a frozen screenshot already waited
         idle(wl, job.delay * 1000);
     if (gStop)
         return 1;
@@ -186,11 +182,16 @@ static int run(Wayland& wl, const Ipc& ipc, const Config& cfg, Job job) {
         WindowInfo w;
         if (!ipc.activeWindow(w))
             fail("no active window");
-        window = w.handle;
+        // Cut the window out of the monitor picture. hyprland-toplevel-export is not used because
+        // it took Hyprland 0.42 down together with the whole session.
         for (auto& m : monitors)
             if (w.box.x + w.box.w / 2 >= m.x && w.box.x + w.box.w / 2 < m.x + m.w && w.box.y + w.box.h / 2 >= m.y &&
-                w.box.y + w.box.h / 2 < m.y + m.h)
+                w.box.y + w.box.h / 2 < m.y + m.h) {
                 monitor = m.name;
+                region  = {w.box.x - m.x, w.box.y - m.y, w.box.w, w.box.h};
+            }
+        if (region.w <= 0)
+            fail("the active window is outside all monitors");
     } else if (job.target == Target::Geometry) {
         const auto& g = job.geometry;
         monitor.clear();
@@ -205,8 +206,6 @@ static int run(Wayland& wl, const Ipc& ipc, const Config& cfg, Job job) {
 
     const MonitorInfo info = findMonitor(monitors, monitor);
     auto grab = [&]() -> Image {
-        if (window)
-            return wl.captureWindow(window, monitor, job.cursor);
         Image img = wl.captureOutput(monitor, job.cursor);
         return region.w > 0 ? img.crop(toPixels(region, info, img)) : img;
     };

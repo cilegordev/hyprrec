@@ -1,7 +1,6 @@
 #!/bin/sh
 # End-to-end test in headless Sway with a fake Hyprland IPC.
 # Requires: sway grim ffmpeg pulseaudio python3 gcc. Usage: tests/run.sh BUILD_DIR OUT_DIR
-# Window capture is not covered because Sway has no hyprland-toplevel-export.
 set -e
 T=$(cd "$(dirname "$0")" && pwd); BUILD=$(cd "$1" && pwd); mkdir -p "$2"; OUT=$(cd "$2" && pwd)
 rm -f "$OUT"/*.png "$OUT"/*.mp4
@@ -55,6 +54,14 @@ fake 0; swaymsg 'output HEADLESS-1 transform normal' >/dev/null; sleep 1
 "$R" shot -C -g "100,50 300x200" -o "$OUT/geom.png" >/dev/null
 grim -g "100,50 300x200" "$OUT/geom_grim.png"; same "$OUT/geom.png" "$OUT/geom_grim.png"
 
+# Active window, and a window picked by clicking
+grim -g "200,150 400x300" "$OUT/win_grim.png"
+"$R" shot -w -C -o "$OUT/active.png" >/dev/null; same "$OUT/active.png" "$OUT/win_grim.png"
+"$R" shot -W -C -o "$OUT/picked.png" >/dev/null & P=$!; sleep 1.5
+ptr 'move 300 250\nclick\n'; wait $P; same "$OUT/picked.png" "$OUT/win_grim.png"
+"$R" start -w -t 1 -o "$OUT/win.mp4" >/dev/null; [ "$(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$OUT/win.mp4")" = 400,300 ]; echo "window recording ok"
+
+ptr 'move 640 600\n' # headless Sway keeps a software cursor in captures
 # Region selected by dragging on the frozen picture
 "$R" shot -r -C -o "$OUT/drag.png" >/dev/null & P=$!; sleep 1.5
 ptr 'move 100 50\ndown\nmove 250 150\nmove 400 250\n'; grim "$OUT/overlay.png"; ptr 'up\n'; wait $P

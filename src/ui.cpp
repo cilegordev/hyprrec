@@ -238,7 +238,7 @@ std::optional<Selection> pick(Wayland& wl, const Config& cfg, const std::vector<
             active->dirty = true;
         active = under;
         const auto& m = monitorOf(*active);
-        current       = {active->monitor, {}, 0};
+        current       = {active->monitor, {}};
         if (dragging && !windowOnly && (std::abs(in.x - sx) > 4 || std::abs(in.y - sy) > 4)) {
             const int x0 = std::clamp((int)std::min(sx, in.x), 0, active->w), x1 = std::clamp((int)std::ceil(std::max(sx, in.x)), 0, active->w);
             const int y0 = std::clamp((int)std::min(sy, in.y), 0, active->h), y1 = std::clamp((int)std::ceil(std::max(sy, in.y)), 0, active->h);
@@ -249,7 +249,6 @@ std::optional<Selection> pick(Wayland& wl, const Config& cfg, const std::vector<
                 if ((w.workspace == m.workspace || (m.special && w.workspace == m.special)) && inside(local, in.x, in.y)) {
                     const int x0 = std::max(0, local.x), y0 = std::max(0, local.y);
                     current.rect   = {x0, y0, std::min(active->w, local.x + local.w) - x0, std::min(active->h, local.y + local.h) - y0};
-                    current.window = w.handle;
                     break;
                 }
             }
@@ -271,7 +270,7 @@ std::optional<Selection> pick(Wayland& wl, const Config& cfg, const std::vector<
     in.cancel  = [&] { finished = true; };
     in.confirm = [&] { // Enter takes the whole monitor under the pointer
         if (active && !windowOnly)
-            result = Selection{active->monitor, {0, 0, active->w, active->h}, 0}, finished = true;
+            result = Selection{active->monitor, {0, 0, active->w, active->h}}, finished = true;
     };
 
     for (auto& m : monitors) {

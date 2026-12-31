@@ -1,5 +1,4 @@
 #include "wayland.hpp"
-#include "hyprland-toplevel-export-v1-client-protocol.h"
 #include "viewporter-client-protocol.h"
 #define namespace namespace_ // a C++ keyword used as an argument name
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
@@ -77,8 +76,6 @@ static const wl_registry_listener REGISTRY_LISTENER = {
                 wl.layerShell = (zwlr_layer_shell_v1*)bind(zwlr_layer_shell_v1_interface, 4);
             else if (is(wp_viewporter_interface))
                 wl.viewporter = (wp_viewporter*)bind(wp_viewporter_interface, 1);
-            else if (is(hyprland_toplevel_export_manager_v1_interface))
-                wl.toplevel = (hyprland_toplevel_export_manager_v1*)bind(hyprland_toplevel_export_manager_v1_interface, 2);
             else if (is(wl_output_interface)) {
                 auto& o   = *wl.outputs.emplace_back(std::make_unique<OutputInfo>());
                 o.output  = (wl_output*)bind(wl_output_interface, 4);
@@ -101,8 +98,6 @@ Wayland::Wayland() {
 
 Wayland::~Wayland() {
     m_outputBuf.destroy();
-    m_windowBuf.destroy();
-    m_kickBuf.destroy();
     if (display)
         wl_display_disconnect(display);
 }
@@ -137,15 +132,11 @@ namespace {
         uint32_t   format = 0;
         int        w = 0, h = 0, stride = 0;
         bool       yInvert = false, done = false, failed = false;
-        // screencopy frame or toplevel export frame
-        zwlr_screencopy_frame_v1*           sc = nullptr;
-        hyprland_toplevel_export_frame_v1* te = nullptr;
+        zwlr_screencopy_frame_v1* sc = nullptr;
 
         ~Frame() {
             if (sc)
                 zwlr_screencopy_frame_v1_destroy(sc);
-            if (te)
-                hyprland_toplevel_export_frame_v1_destroy(te);
         }
         void copy() {
             if (!w || !h) {
@@ -153,10 +144,7 @@ namespace {
                 return;
             }
             buf->create(shm, w, h, stride, format);
-            if (sc)
-                zwlr_screencopy_frame_v1_copy(sc, buf->buffer);
-            else
-                hyprland_toplevel_export_frame_v1_copy(te, buf->buffer, 1);
+            zwlr_screencopy_frame_v1_copy(sc, buf->buffer);
         }
         void info(uint32_t f, uint32_t w_, uint32_t h_, uint32_t s) {
             format = f, w = w_, h = h_, stride = s;
@@ -178,26 +166,15 @@ namespace {
         .buffer_done  = [](void* d, zwlr_screencopy_frame_v1*) { ((Frame*)d)->copy(); },
     };
 
-    const hyprland_toplevel_export_frame_v1_listener TE_LISTENER = {
-        .buffer = [](void* d, hyprland_toplevel_export_frame_v1*, uint32_t fmt, uint32_t w, uint32_t h,
-                     uint32_t stride) { ((Frame*)d)->info(fmt, w, h, stride); },
-        .damage = [](void*, hyprland_toplevel_export_frame_v1*, uint32_t, uint32_t, uint32_t, uint32_t) {},
-        .flags  = [](void* d, hyprland_toplevel_export_frame_v1*, uint32_t flags) { ((Frame*)d)->yInvert = flags & 1; },
-        .ready  = [](void* d, hyprland_toplevel_export_frame_v1*, uint32_t, uint32_t, uint32_t) { ((Frame*)d)->done = true; },
-        .failed = [](void* d, hyprland_toplevel_export_frame_v1*) { ((Frame*)d)->failed = true; },
-        .linux_dmabuf = [](void*, hyprland_toplevel_export_frame_v1*, uint32_t, uint32_t, uint32_t) {},
-        .buffer_done  = [](void* d, hyprland_toplevel_export_frame_v1*) { ((Frame*)d)->copy(); },
-    };
-
     double now() {
         timespec t;
         clock_gettime(CLOCK_MONOTONIC, &t);
         return t.tv_sec + t.tv_nsec / 1e9;
     }
 
-    void wait(Wayland& wl, const Frame& a, const Frame* b = nullptr) {
+    void wait(Wayland& wl, const Frame& f) {
         const double deadline = now() + 3;
-        while (!(a.done || a.failed) || (b && !(b->done || b->failed))) {
+        while (!(f.done || f.failed)) {
             if (now() > deadline)
                 fail("the compositor did not deliver a frame");
             wl.pump(50);
@@ -280,23 +257,5 @@ Image Wayland::captureOutput(const std::string& monitor, bool cursor) {
     wait(*this, f);
     if (f.failed)
         fail("screen capture failed");
-    return orient(convert(f), o.transform);
-}
-
-Image Wayland::captureWindow(uint32_t handle, const std::string& monitor, bool cursor) {
-    if (!toplevel)
-        fail("window capture needs Hyprland (hyprland-toplevel-export)");
-    auto& o = output(monitor);
-    Frame f{shm, &m_windowBuf};
-    f.te = hyprland_toplevel_export_manager_v1_capture_toplevel(toplevel, cursor, handle);
-    hyprland_toplevel_export_frame_v1_add_listener(f.te, &TE_LISTENER, &f);
-    // Hyprland 0.42 sends a window frame only when the monitor commits, and copying a window does not
-    // damage it. A 1x1 screencopy damages the monitor, so a still screen cannot stall the capture.
-    Frame kick{shm, &m_kickBuf};
-    kick.sc = zwlr_screencopy_manager_v1_capture_output_region(screencopy, 0, o.output, 0, 0, 1, 1);
-    zwlr_screencopy_frame_v1_add_listener(kick.sc, &SC_LISTENER, &kick);
-    wait(*this, f, &kick);
-    if (f.failed)
-        fail("window capture failed, was the window closed or hidden?");
     return orient(convert(f), o.transform);
 }

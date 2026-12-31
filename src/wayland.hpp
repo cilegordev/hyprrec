@@ -35,9 +35,8 @@ class Wayland {
     // Dispatch events, waiting at most timeoutMs. Throws when the connection is lost.
     void pump(int timeoutMs);
 
-    // Both return the picture as it looks on screen, in physical pixels.
+    // The picture as it looks on screen, in physical pixels.
     Image captureOutput(const std::string& monitor, bool cursor);
-    Image captureWindow(uint32_t handle, const std::string& monitor, bool cursor);
 
     wl_display*                                display    = nullptr;
     wl_compositor*                             compositor = nullptr;
@@ -47,9 +46,8 @@ class Wayland {
     struct zwlr_screencopy_manager_v1*         screencopy = nullptr;
     struct zwlr_layer_shell_v1*                layerShell = nullptr;
     struct wp_viewporter*                      viewporter = nullptr;
-    struct hyprland_toplevel_export_manager_v1* toplevel  = nullptr;
     std::vector<std::unique_ptr<OutputInfo>>   outputs;
 
   private:
-    ShmBuffer m_outputBuf, m_windowBuf, m_kickBuf;
+    ShmBuffer m_outputBuf;
 };

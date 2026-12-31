@@ -73,8 +73,6 @@ std::vector<MonitorInfo> Ipc::monitors() const {
 
 static WindowInfo toWindow(const Json::Value& c) {
     WindowInfo w;
-    // Hyprland identifies a window by the lower 32 bits of its address.
-    w.handle     = (uint32_t)strtoull(c["address"].asString().c_str(), nullptr, 16);
     w.box        = {c["at"][0].asInt(), c["at"][1].asInt(), c["size"][0].asInt(), c["size"][1].asInt()};
     w.workspace  = c["workspace"]["id"].asInt();
     w.focusOrder = c["focusHistoryID"].asInt();
@@ -115,7 +113,7 @@ bool Ipc::activeWindow(WindowInfo& out) const {
     if (!v.isObject() || !v.isMember("address"))
         return false;
     out = toWindow(v);
-    return out.handle != 0;
+    return out.box.w > 0 && out.box.h > 0;
 }
 
 bool Ipc::style(uint32_t& accent, int& rounding) const {

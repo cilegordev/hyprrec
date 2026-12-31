@@ -1,5 +1,5 @@
 project('hyprrec', 'c', 'cpp',
-  version: '0.6.0',
+  version: '0.6.1',
   meson_version: '>=1.0.0',
   default_options: ['cpp_std=c++20', 'buildtype=release', 'warning_level=2'])
 
@@ -20,8 +20,6 @@ scanner = find_program('wayland-scanner')
 protocols = [
   'protocols/wlr-screencopy-unstable-v1.xml',
   'protocols/wlr-layer-shell-unstable-v1.xml',
-  'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
-  'protocols/hyprland-toplevel-export-v1.xml',
   wp_dir / 'stable/xdg-shell/xdg-shell.xml',
   wp_dir / 'stable/viewporter/viewporter.xml',
 ]

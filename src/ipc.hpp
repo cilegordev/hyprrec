@@ -13,7 +13,6 @@ struct MonitorInfo {
 };
 
 struct WindowInfo {
-    uint32_t    handle = 0; // for hyprland-toplevel-export
     Rect        box;        // global logical coordinates
     int         workspace = 0, focusOrder = 0;
     bool        floating = false, fullscreen = false;

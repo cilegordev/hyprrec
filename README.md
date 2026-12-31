@@ -7,7 +7,6 @@ Screenshot and screen recorder for [Hyprland](https://github.com/hyprwm/Hyprland
 - Screenshot to PNG without any external program
 - Record to MP4, with pause and resume
 - Capture a monitor, a dragged region, a window you click or the active window
-- Window capture through `hyprland-toplevel-export`, so covered windows are captured in full
 - Record system audio and the microphone, alone or mixed
 - Frozen picture while selecting a screenshot region
 - Liquid glass panel that follows your Hyprland border color and rounding
@@ -63,8 +62,6 @@ The test runs in a headless Sway session with a fake Hyprland IPC, so run it in 
 tests/run.sh build /tmp/out
 ```
 
-Window capture is not covered because Sway has no `hyprland-toplevel-export`.
-
 ## Uninstall
 
 ```bash
@@ -99,13 +96,15 @@ Optional, in hyprlang syntax. Copy [`config/hyprrec.conf`](config/hyprrec.conf) 
 
 ## Limitations
 
-- A recorded window or monitor that changes size is cut or padded to the first size.
+- A window is cut out of the monitor picture, so anything on top of it is captured too.
+- A recording keeps the area it started with and does not follow a window that moves.
+- A recorded monitor that changes size is cut or padded to the first size.
 - A region cannot span two monitors.
 - Screenshots are saved to a file and are not copied to the clipboard.
 
 ## Credits
 
-The files in `protocols/` and `tests/*.xml` come from Hyprland, hyprland-protocols and wlroots protocols, and keep their own license notices.
+The files in `protocols/` and `tests/*.xml` come from wlroots protocols, and keep their own license notices.
 
 ## License
 
