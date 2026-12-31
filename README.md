@@ -1,49 +1,51 @@
 # hyprrec
 
-Screenshot and screen recorder for Hyprland, with a command line tool and a small GTK window. It captures through `wlr-screencopy` and encodes with `ffmpeg`.
+Screenshot and screen recorder for [Hyprland](https://github.com/hyprwm/Hyprland), written in C++20 with plain Wayland, Cairo and Pango. It uses the same stack and look as [hyprstat](https://github.com/cilegordev/hyprstat), and hyprstat shows its recording state with pause and stop buttons.
 
 ## Features
 
-- Screenshot to PNG, with an optional delay
-- Record the screen to MP4, with pause and resume
-- Capture a monitor, the active window area or a region
-- Record system audio or the microphone
-- Show or hide the cursor
-- GTK window with separate Screenshot and Screen Record tabs
+- Screenshot to PNG without any external program
+- Record to MP4, with pause and resume
+- Capture a monitor, a dragged region, a window you click or the active window
+- Window capture through `hyprland-toplevel-export`, so covered windows are captured in full
+- Record system audio and the microphone, alone or mixed
+- Frozen picture while selecting a screenshot region
+- Liquid glass panel that follows your Hyprland border color and rounding
+- Rotated and scaled monitors
 
 ## Requirements
 
-- C, Meson, Ninja and pkg-config
-- wayland-client and `wayland-scanner`
-- A compositor with `wlr-screencopy`, such as Hyprland
-- Bash, `ffmpeg` and jq
-- GTK 3 and PyGObject, for `hyprrec-ui`
-- Optional: libnotify, for notifications
-- Optional: `pactl` and PulseAudio or PipeWire, for audio
+- Hyprland (written against the 0.42.0 source)
+- C++20 compiler, Meson 1.0 or newer, Ninja and pkg-config
+- wayland-client, wayland-cursor, wayland-protocols and wayland-scanner
+- pangocairo, libpulse-simple, jsoncpp, libsystemd and hyprlang 0.5.0 or newer
+- `ffmpeg` at run time, for recording only
+- Optional: PulseAudio or `pipewire-pulse`, for audio
 
 ## Install dependencies
 
 Debian base:
 
 ```bash
-sudo apt install gcc meson ninja-build pkg-config libwayland-dev libwayland-bin ffmpeg jq python3-gi gir1.2-gtk-3.0 libnotify-bin pulseaudio-utils
+sudo apt install g++ meson ninja-build pkg-config libwayland-dev wayland-protocols \
+  libcairo2-dev libpango1.0-dev libpulse-dev libjsoncpp-dev libsystemd-dev libhyprlang-dev ffmpeg
 ```
 
 Fedora base:
 
 ```bash
-sudo dnf install gcc meson ninja-build pkgconf-pkg-config wayland-devel ffmpeg-free jq python3-gobject gtk3 libnotify pulseaudio-utils
+sudo dnf install gcc-c++ meson ninja-build pkgconf-pkg-config wayland-devel wayland-protocols-devel \
+  cairo-devel pango-devel pulseaudio-libs-devel jsoncpp-devel systemd-devel hyprlang-devel ffmpeg-free
 ```
 
 Arch base:
 
 ```bash
-sudo pacman -S gcc meson ninja pkgconf wayland ffmpeg jq python-gobject gtk3 libnotify libpulse
+sudo pacman -S --needed base-devel meson ninja wayland wayland-protocols cairo pango \
+  libpulse jsoncpp systemd-libs hyprlang ffmpeg
 ```
 
 ## Build and install
-
-Run these in the project directory.
 
 ```bash
 meson setup build --prefix=/usr
@@ -51,13 +53,17 @@ meson compile -C build
 sudo meson install -C build
 ```
 
+Add the lines from [`config/hyprland-snippet.conf`](config/hyprland-snippet.conf) to `~/.config/hypr/hyprland.conf`. The `noanim` rules keep the panel and the selection overlay out of your captures.
+
 ## Test
 
-There are no automated tests. To try it without installing, build it and run this in a Hyprland session.
+The test runs in a headless Sway session with a fake Hyprland IPC, so run it in a sandbox or container.
 
 ```bash
-PATH="$PWD/src:$PWD/build:$PATH" hyprrec-ui
+tests/run.sh build /tmp/out
 ```
+
+Window capture is not covered because Sway has no `hyprland-toplevel-export`.
 
 ## Uninstall
 
@@ -65,52 +71,42 @@ PATH="$PWD/src:$PWD/build:$PATH" hyprrec-ui
 sudo ninja -C build uninstall
 ```
 
-Your captures and `~/.config/hyprrec/` stay on disk.
+Your captures and configuration stay on disk.
 
 ## Configuration
 
-`hyprrec-ui` saves its settings in `~/.config/hyprrec/ui.json`. The command line tool takes options only.
+Optional, in hyprlang syntax. Copy [`config/hyprrec.conf`](config/hyprrec.conf) to `~/.config/hypr/hyprrec.conf`.
 
 ## Usage
 
 | Command | Action |
 |---|---|
-| `hyprrec shot` | Screenshot to `~/Pictures` |
-| `hyprrec` | Record to `~/Videos` |
+| `hyprrec` | Open the panel |
+| `hyprrec shot` | Screenshot of the focused monitor |
+| `hyprrec shot -r` | Screenshot of a region |
+| `hyprrec shot -W` | Screenshot of a window you click |
+| `hyprrec shot -w` | Screenshot of the active window |
+| `hyprrec start` | Start recording |
+| `hyprrec toggle -s` | Start or stop, with system audio |
 | `hyprrec pause` | Pause or resume |
 | `hyprrec stop` | Stop recording |
 | `hyprrec -h` | List all options |
 
-Example `hyprland.conf` key bindings:
-
-```ini
-bind = , Print, exec, hyprrec shot
-bind = ALT, Print, exec, hyprrec shot -w
-bind = SUPER SHIFT, R, exec, hyprrec toggle -s
-```
-
 ## Troubleshooting
 
-- `ffmpeg has no pulse input`: install an `ffmpeg` built with `--enable-libpulse`.
-- A recording started from a key binding fails: read the log.
-
-```bash
-cat "$XDG_RUNTIME_DIR/hyprrec.log"
-```
-
-- A screenshot fails: run `hyprrec shot` in a terminal to see the error.
+- A key binding does nothing: read `$XDG_RUNTIME_DIR/hyprrec.log`.
+- The panel appears in a screenshot: add the `layerrule` lines from the snippet.
 
 ## Limitations
 
-- The window area is fixed when the capture starts.
-- System audio and microphone cannot be recorded together.
-- Rotated monitors are not handled.
-- Region selection by dragging is not available.
+- A recorded window or monitor that changes size is cut or padded to the first size.
+- A region cannot span two monitors.
+- Screenshots are saved to a file and are not copied to the clipboard.
 
 ## Credits
 
-- `protocols/wlr-screencopy-unstable-v1.xml` comes from wlroots protocols and keeps its own license notice.
+The files in `protocols/` and `tests/*.xml` come from Hyprland, hyprland-protocols and wlroots protocols, and keep their own license notices.
 
 ## License
 
-MIT. See `LICENSE`.
+GNU General Public License version 3, like hyprstat. See `LICENSE`.

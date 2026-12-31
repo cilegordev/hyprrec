@@ -2,6 +2,6 @@
 Type=Application
 Name=HyprRec
 Comment=Screenshot and screen recorder
-Exec=hyprrec-ui
+Exec=hyprrec
 Icon=hyprrec
 Categories=Utility;
