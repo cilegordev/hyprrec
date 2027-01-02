@@ -274,7 +274,7 @@ std::optional<Selection> pick(Wayland& wl, const Config& cfg, const std::vector<
     };
 
     for (auto& m : monitors) {
-        auto&      s     = *surfaces.emplace_back(std::make_unique<Surface>(wl, m, "hyprrec-select", 0, 0));
+        auto&      s     = *surfaces.emplace_back(std::make_unique<Surface>(wl, m, "hyprcapture-select", 0, 0));
         const Image* bg  = nullptr;
         if (frozen)
             if (auto it = frozen->find(m.name); it != frozen->end())
@@ -334,7 +334,7 @@ bool panel(Wayland& wl, const Config& cfg, const MonitorInfo& monitor, PanelChoi
     RecState         rec;
     bool             recording = readState(rec);
 
-    Surface s(wl, monitor, "hyprrec", W, H);
+    Surface s(wl, monitor, "hyprcapture", W, H);
     Input   in(wl, "left_ptr");
 
     s.draw = [&](cairo_t* cr, int w, int h) {
@@ -351,7 +351,7 @@ bool panel(Wayland& wl, const Config& cfg, const MonitorInfo& monitor, PanelChoi
         };
         auto label = [&](const char* t, int y) { text(cr, cfg.font, t, 16, y + 15, cfg.muted); };
 
-        text(cr, cfg.font, "HyprRec", 16, 25, cfg.foreground);
+        text(cr, cfg.font, "HyprCapture", 16, 25, cfg.foreground);
         button({W - 42, 12, 28, 26}, "✕", false, [&] { finished = true; });
         button({16, 48, 150, 32}, "Screenshot", c.tab == 0, [&] { c.tab = 0; });
         button({174, 48, 150, 32}, "Screen Record", c.tab == 1, [&] { c.tab = 1; });

@@ -1,5 +1,5 @@
-project('hyprrec', 'c', 'cpp',
-  version: '0.6.2',
+project('hyprcapture', 'c', 'cpp',
+  version: '0.1.7',
   meson_version: '>=1.0.0',
   default_options: ['cpp_std=c++20', 'buildtype=release', 'warning_level=2'])
 
@@ -36,15 +36,15 @@ foreach xml : protocols
     command: [scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 endforeach
 
-executable('hyprrec',
+executable('hyprcapture',
   'src/main.cpp', 'src/config.cpp', 'src/ipc.cpp', 'src/wayland.cpp', 'src/record.cpp', 'src/ui.cpp',
   generated,
   dependencies: deps,
   cpp_args: ['-Wno-missing-field-initializers', '-DVERSION="' + meson.project_version() + '"'],
   install: true)
 
-install_data('data/hyprrec.desktop', install_dir: get_option('datadir') / 'applications')
-install_data('data/hyprrec.png', install_dir: get_option('datadir') / 'pixmaps')
-install_data('data/hyprrec.svg', install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
-install_data('config/hyprrec.conf', 'config/hyprland-snippet.conf',
-  install_dir: get_option('datadir') / 'hyprrec')
+install_data('data/hyprcapture.desktop', install_dir: get_option('datadir') / 'applications')
+install_data('data/hyprcapture.png', install_dir: get_option('datadir') / 'pixmaps')
+install_data('data/hyprcapture.svg', install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps')
+install_data('config/hyprcapture.conf', 'config/hyprland-snippet.conf',
+  install_dir: get_option('datadir') / 'hyprcapture')

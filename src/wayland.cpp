@@ -16,7 +16,7 @@ void ShmBuffer::create(wl_shm* shm, int w_, int h_, int stride_, uint32_t format
     destroy();
     w = w_, h = h_, stride = stride_, format = format_;
     size         = (size_t)stride * h;
-    const int fd = memfd_create("hyprrec", MFD_CLOEXEC);
+    const int fd = memfd_create("hyprcapture", MFD_CLOEXEC);
     if (fd < 0 || ftruncate(fd, size) < 0)
         fail("cannot create shared memory");
     data = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);

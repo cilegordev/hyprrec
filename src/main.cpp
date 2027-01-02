@@ -17,7 +17,7 @@
 
 volatile sig_atomic_t gStop = 0, gPauseToggle = 0;
 
-static const char* USAGE = "usage: hyprrec [shot|start|toggle|stop|pause|status] [options]\n"
+static const char* USAGE = "usage: hyprcapture [shot|start|toggle|stop|pause|status] [options]\n"
                            "  without arguments the panel opens\n"
                            "  -r            drag a region (or click a window in it)\n"
                            "  -W            click a window to capture\n"
@@ -59,7 +59,7 @@ static void notify(const Config& cfg, const std::string& body) {
     if (sd_bus_open_user(&bus) >= 0 &&
         sd_bus_message_new_method_call(bus, &m, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
                                        "org.freedesktop.Notifications", "Notify") >= 0 &&
-        sd_bus_message_append(m, "susssasa{sv}i", "hyprrec", 0u, "hyprrec", "HyprRec", body.c_str(), 0, 0, 5000) >= 0) {
+        sd_bus_message_append(m, "susssasa{sv}i", "hyprcapture", 0u, "hyprcapture", "HyprCapture", body.c_str(), 0, 0, 5000) >= 0) {
         sd_bus_send(bus, m, nullptr);
         sd_bus_flush(bus);
     }
@@ -68,7 +68,7 @@ static void notify(const Config& cfg, const std::string& body) {
 }
 
 static int lockPath(std::string& path) {
-    path = runtimeDir() + "/hyprrec.lock";
+    path = runtimeDir() + "/hyprcapture.lock";
     const int fd = open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd < 0)
         fail("cannot open " + path);
@@ -233,7 +233,7 @@ static int run(Wayland& wl, const Ipc& ipc, const Config& cfg, Job job) {
 
 // The panel remembers its choices between runs.
 static std::string memoryPath() {
-    return envOr("XDG_STATE_HOME", envOr("HOME", ".") + "/.local/state") + "/hyprrec/panel";
+    return envOr("XDG_STATE_HOME", envOr("HOME", ".") + "/.local/state") + "/hyprcapture/panel";
 }
 
 static int runPanel(Wayland& wl, const Ipc& ipc, const Config& cfg) {
@@ -283,7 +283,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "--version")) {
-        puts("hyprrec " VERSION);
+        puts("hyprcapture " VERSION);
         return 0;
     }
     if (!cmd.empty() && cmd != "shot" && cmd != "start" && cmd != "toggle" && cmd != "stop" && cmd != "pause" && cmd != "status") {
@@ -303,7 +303,7 @@ int main(int argc, char** argv) {
             case 'g':
                 job.target = Target::Geometry;
                 if (auto& g = job.geometry; sscanf(optarg, "%d,%d %dx%d", &g.x, &g.y, &g.w, &g.h) != 4 || g.w < 2 || g.h < 2) {
-                    fputs("hyprrec: region format is \"X,Y WxH\"\n", stderr);
+                    fputs("hyprcapture: region format is \"X,Y WxH\"\n", stderr);
                     return 2;
                 }
                 break;
@@ -342,7 +342,7 @@ int main(int argc, char** argv) {
 
         cfg = Config::load(configPath);
         // Key bindings have no terminal, so keep the messages in a log.
-        if (!isatty(2) && !freopen((runtimeDir() + "/hyprrec.log").c_str(), "a", stderr))
+        if (!isatty(2) && !freopen((runtimeDir() + "/hyprcapture.log").c_str(), "a", stderr))
             return 1;
 
         struct sigaction sa{};
@@ -368,7 +368,7 @@ int main(int argc, char** argv) {
         job.rec.encoder = encoder.empty() ? cfg.encoder : encoder;
         return run(wl, ipc, cfg, job);
     } catch (const std::exception& e) {
-        fprintf(stderr, "hyprrec: %s\n", e.what());
+        fprintf(stderr, "hyprcapture: %s\n", e.what());
         notify(cfg, std::string("Failed: ") + e.what());
         return 1;
     }

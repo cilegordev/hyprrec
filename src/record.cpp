@@ -17,7 +17,7 @@
 #include <unistd.h>
 
 static std::string statePath() {
-    return runtimeDir() + "/hyprrec.state";
+    return runtimeDir() + "/hyprcapture.state";
 }
 
 bool readState(RecState& s) {
@@ -100,7 +100,7 @@ namespace {
             const pa_sample_spec spec{PA_SAMPLE_S16LE, RATE, 2};
             const pa_buffer_attr attr{(uint32_t)-1, (uint32_t)-1, (uint32_t)-1, (uint32_t)-1, CHUNK * 2};
             int                  err = 0;
-            auto* pa = pa_simple_new(nullptr, "hyprrec", PA_STREAM_RECORD, device, "recording", &spec, nullptr, &attr, &err);
+            auto* pa = pa_simple_new(nullptr, "hyprcapture", PA_STREAM_RECORD, device, "recording", &spec, nullptr, &attr, &err);
             if (!pa)
                 fail(std::string("cannot record audio: ") + pa_strerror(err));
             m_sources.push_back(std::make_unique<Source>());
@@ -226,7 +226,7 @@ static pid_t startFfmpeg(const RecordOptions& o, const std::vector<std::string>&
     if (pid < 0)
         fail("fork failed");
     if (pid == 0) {
-        setpgid(0, 0); // Ctrl+C reaches only hyprrec, ffmpeg ends at end of input
+        setpgid(0, 0); // Ctrl+C reaches only hyprcapture, ffmpeg ends at end of input
         // Move both ends above 3 first so that one dup2 cannot overwrite the other.
         const int in = fcntl(v[0], F_DUPFD, 10), snd = audio ? fcntl(au[0], F_DUPFD, 10) : -1;
         dup2(in, 0);
@@ -236,7 +236,7 @@ static pid_t startFfmpeg(const RecordOptions& o, const std::vector<std::string>&
             close(snd);
         }
         execvp("ffmpeg", argv.data());
-        perror("hyprrec: cannot run ffmpeg");
+        perror("hyprcapture: cannot run ffmpeg");
         _exit(127);
     }
     close(v[0]);

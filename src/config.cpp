@@ -5,7 +5,7 @@
 #include <hyprlang.hpp>
 
 std::string Config::defaultPath() {
-    return envOr("XDG_CONFIG_HOME", envOr("HOME", ".") + "/.config") + "/hypr/hyprrec.conf";
+    return envOr("XDG_CONFIG_HOME", envOr("HOME", ".") + "/.config") + "/hypr/hyprcapture.conf";
 }
 
 Config Config::load(const std::string& path) {
@@ -38,7 +38,7 @@ Config Config::load(const std::string& path) {
 
     cfg.commence();
     if (const auto result = cfg.parse(); result.error)
-        fprintf(stderr, "hyprrec: config error:\n%s\n", result.getError());
+        fprintf(stderr, "hyprcapture: config error:\n%s\n", result.getError());
 
     auto getI = [&](const char* n) { return std::any_cast<Hyprlang::INT>(cfg.getConfigValue(n)); };
     auto getS = [&](const char* n) { return std::string(std::any_cast<Hyprlang::STRING>(cfg.getConfigValue(n))); };

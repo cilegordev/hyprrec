@@ -9,7 +9,7 @@ struct RecordOptions {
     bool        system = false, mic = false;
 };
 
-// $XDG_RUNTIME_DIR/hyprrec.state holds "pid seconds since" and is read by hyprstat.
+// $XDG_RUNTIME_DIR/hyprcapture.state holds "pid seconds since" and is read by hyprstat.
 struct RecState {
     long pid = 0, total = 0, since = 0; // since = 0 means paused
 };

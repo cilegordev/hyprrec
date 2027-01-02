@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Answers the few Hyprland requests hyprrec sends. Usage: fake_hyprland.py DIR TRANSFORM"""
+"""Answers the few Hyprland requests hyprcapture sends. Usage: fake_hyprland.py DIR TRANSFORM"""
 import json, os, socket, sys
 
 directory, transform = sys.argv[1], int(sys.argv[2])

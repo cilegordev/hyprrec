@@ -1,4 +1,4 @@
-# hyprrec
+# hyprcapture
 
 Screenshot and screen recorder for [Hyprland](https://github.com/hyprwm/Hyprland), written in C++20 with plain Wayland, Cairo and Pango. It uses the same stack and look as [hyprstat](https://github.com/cilegordev/hyprstat), and hyprstat shows its recording state with pause and stop buttons.
 
@@ -72,27 +72,42 @@ Your captures and configuration stay on disk.
 
 ## Configuration
 
-Optional, in hyprlang syntax. Copy [`config/hyprrec.conf`](config/hyprrec.conf) to `~/.config/hypr/hyprrec.conf`.
+Optional, in hyprlang syntax. Copy [`config/hyprcapture.conf`](config/hyprcapture.conf) to `~/.config/hypr/hyprcapture.conf`.
 
 ## Usage
 
 | Command | Action |
 |---|---|
-| `hyprrec` | Open the panel |
-| `hyprrec shot` | Screenshot of the focused monitor |
-| `hyprrec shot -r` | Screenshot of a region |
-| `hyprrec shot -W` | Screenshot of a window you click |
-| `hyprrec shot -w` | Screenshot of the active window |
-| `hyprrec start` | Start recording |
-| `hyprrec toggle -s` | Start or stop, with system audio |
-| `hyprrec pause` | Pause or resume |
-| `hyprrec stop` | Stop recording |
-| `hyprrec -h` | List all options |
+| `hyprcapture` | Open the panel |
+| `hyprcapture shot` | Screenshot of the focused monitor |
+| `hyprcapture shot -r` | Screenshot of a region |
+| `hyprcapture shot -W` | Screenshot of a window you click |
+| `hyprcapture shot -w` | Screenshot of the active window |
+| `hyprcapture start` | Start recording |
+| `hyprcapture toggle -s` | Start or stop, with system audio |
+| `hyprcapture pause` | Pause or resume |
+| `hyprcapture stop` | Stop recording |
+| `hyprcapture -h` | List all options |
 
 ## Troubleshooting
 
-- A key binding does nothing: read `$XDG_RUNTIME_DIR/hyprrec.log`.
+- A key binding does nothing: read `$XDG_RUNTIME_DIR/hyprcapture.log`.
 - The panel appears in a screenshot: add the `layerrule` lines from the snippet.
+
+<details>
+<summary><b>Upgrade from hyprrec</b></summary>
+
+hyprcapture was called hyprrec. Installing it does not remove or replace the old program.
+
+1. Stop any recording.
+2. Uninstall the old version from its build folder with `sudo ninja -C build uninstall`, then delete that folder with `rm -rf build`.
+3. Rename your config if you have one: `mv ~/.config/hypr/hyprrec.conf ~/.config/hypr/hyprcapture.conf`
+4. In `~/.config/hypr/hyprland.conf`, change `hyprrec` to `hyprcapture` in the `layerrule` and `bind` lines.
+5. Build and install hyprcapture.
+
+The recording state file is now `$XDG_RUNTIME_DIR/hyprcapture.state`. A hyprstat version that still looks for `hyprrec` does not show the recording buttons.
+
+</details>
 
 ## Limitations
 

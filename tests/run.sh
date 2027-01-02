@@ -6,7 +6,7 @@ T=$(cd "$(dirname "$0")" && pwd); BUILD=$(cd "$1" && pwd); mkdir -p "$2"; OUT=$(
 rm -f "$OUT"/*.png "$OUT"/*.mp4
 export XDG_RUNTIME_DIR=$(mktemp -d) HYPRLAND_INSTANCE_SIGNATURE=test HOME="$OUT/home" XDG_STATE_HOME="$OUT/state"
 chmod 700 "$XDG_RUNTIME_DIR"
-R="$BUILD/hyprrec"
+R="$BUILD/hyprcapture"
 wayland-scanner client-header "$T/wlr-virtual-pointer-unstable-v1.xml" "$OUT/vp-client.h"
 wayland-scanner private-code "$T/wlr-virtual-pointer-unstable-v1.xml" "$OUT/vp.c"
 gcc -I"$OUT" "$T/vpointer.c" "$OUT/vp.c" -lwayland-client -o "$OUT/vpointer"
@@ -76,10 +76,10 @@ ptr 'move 300 250\nclick\n'; wait $P
 ffmpeg -v error -f lavfi -i sine=frequency=440:duration=15 -ac 2 -ar 48000 "$OUT/tone.wav" -y
 paplay "$OUT/tone.wav" & TONE=$!
 "$R" start -s -i -g "0,0 641x361" -o "$OUT/rec.mp4" >/dev/null & P=$!; sleep 2.5
-[ "$("$R" status)" = recording ]; cat "$XDG_RUNTIME_DIR/hyprrec.state"
-"$R" pause; sleep 2; cat "$XDG_RUNTIME_DIR/hyprrec.state"; "$R" pause; sleep 2
+[ "$("$R" status)" = recording ]; cat "$XDG_RUNTIME_DIR/hyprcapture.state"
+"$R" pause; sleep 2; cat "$XDG_RUNTIME_DIR/hyprcapture.state"; "$R" pause; sleep 2
 "$R" stop; wait $P
-[ "$("$R" status)" = "not recording" ]; [ ! -e "$XDG_RUNTIME_DIR/hyprrec.state" ]
+[ "$("$R" status)" = "not recording" ]; [ ! -e "$XDG_RUNTIME_DIR/hyprcapture.state" ]
 [ "$(size "$OUT/rec.mp4")" = 640,360 ]
 kill $TONE 2>/dev/null || true
 ffprobe -v error -show_entries stream=codec_type,codec_name,duration -of csv=p=0 "$OUT/rec.mp4"
